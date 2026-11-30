@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ブラウザベース在庫管理システム (Java Edition)</title>
+    <style>
+        /* ===== CSS設計: 変数定義 ===== */
+        :root {
+            --primary:  #1e293b;
+            --accent:   #3b82f6;
+            --bg:       #f8fafc;
+            --ctrl-h:   40px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); padding: 32px 20px; color: var(--primary); }
+        .container { max-width: 1200px; margin: auto; background: white; padding: 36px 40px 40px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+        .header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; gap: 12px; }
+        h1 { border-left: 6px solid var(--accent); padding-left: 15px; font-size: 20px; }
+        .badge-java { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+
+        /* ===== 入力フォームエリア ===== */
+        .form-panel {
+            background: #f1f5f9;
+            border-radius: 10px;
+            padding: 20px 24px;
+            margin-bottom: 28px;
+        }
+        .form-labels {
+            display: grid;
+            grid-template-columns: 1.1fr 1.6fr 1.6fr 1.6fr 1fr 120px;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+        .form-labels label {
+            font-size: 11px;
+            font-weight: 700;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding-left: 2px;
+        }
+        .form-inputs {
+            display: grid;
+            grid-template-columns: 1.1fr 1.6fr 1.6fr 1.6fr 1fr 120px;
+            gap: 12px;
+            align-items: center;
+        }
+        .ctrl {
+            height:     var(--ctrl-h);
+            min-height: var(--ctrl-h);
+            max-height: var(--ctrl-h);
+            padding:    0 10px;
+            border:     1px solid #cbd5e0;
+            border-radius: 6px;
+            font-size:  14px;
+            font-family: inherit;
+            color:      var(--primary);
+            background: white;
+            width:      100%;
+            display:    block;
+            line-height: 1;
+            appearance: none;
+            -webkit-appearance: none;
+        }
+        select.ctrl {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%2364748b' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            padding-right: 28px;
+        }
+        .ctrl:focus {
+            outline: 2px solid var(--accent);
+            outline-offset: 1px;
+        }
+        .qty-unit-wrap {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        .qty-unit-wrap .ctrl:first-child { flex: 0 0 72px; }
+        .qty-unit-wrap .ctrl:last-child  { flex: 1; }
+
+        .btn-add.ctrl {
+            background: var(--accent);
+            color:      white;
+            border:     none;
+            cursor:     pointer;
+            font-weight: 700;
+            font-size:  14px;
+            border-radius: 6px;
+            transition: background 0.15s;
+        }
+        .btn-add.ctrl:hover { background: #2563eb; }
+
+        .form-sub {
+            display: grid;
+            grid-template-columns: 1.1fr 1.6fr 1.6fr 1.6fr 1fr 120px;
+            gap: 12px;
+            margin-top: 7px;
+        }
+        .btn-master {
+            background: none;
+            border: none;
+            color: #94a3b8;
+            font-size: 11px;
+            cursor: pointer;
+            padding: 0;
+            text-align: left;
+            width: fit-content;
+        }
+        .btn-master:hover { color: var(--accent); text-decoration: underline; }
+
+        /* ===== 数量調整ボタン（テーブル内） ===== */
+        .qty-controls { display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-qty { width: 28px; height: 28px; border-radius: 4px; border: 1px solid #cbd5e0; background: white; cursor: pointer; font-weight: bold; display: flex; align-items: center; justify-content: center; transition: background 0.15s; }
+        .btn-qty:hover { background: #e2e8f0; }
+        .btn-qty.minus { color: #ef4444; }
+        .btn-qty.plus  { color: #22c55e; }
+
+        /* ===== テーブル ===== */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border-bottom: 1px solid #e2e8f0; padding: 12px; text-align: left; font-size: 14px; }
+        th { background: #f8fafc; color: #475569; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; }
+        .price { text-align: right; font-family: 'Consolas', monospace; }
+        .btn-del { color: #94a3b8; background: none; border: none; cursor: pointer; font-size: 12px; }
+        .btn-del:hover { color: #ef4444; text-decoration: underline; }
+        .empty-row { text-align: center; color: #94a3b8; padding: 28px 12px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-row">
+        <h1>ブラウザベース在庫管理システム</h1>
+        <span class="badge-java">Powered by Java 21</span>
+    </div>
+
+    <div class="form-panel">
+        <div class="form-labels">
+            <label>日付</label><label>商品名</label><label>カテゴリ</label>
+            <label>数量 / 単位</label><label>単価（円）</label><span></span>
+        </div>
+        <div class="form-inputs">
+            <input  class="ctrl" type="date"   id="date">
+            <input  class="ctrl" type="text"   id="name"   placeholder="品名">
+            <select class="ctrl" id="catSel"></select>
+            <div class="qty-unit-wrap">
+                <input  class="ctrl" type="number" id="qty" min="0" placeholder="数">
+                <select class="ctrl" id="unitSel"></select>
+            </div>
+            <input  class="ctrl" type="number" id="price" min="0" placeholder="単価">
+            <button class="ctrl btn-add" onclick="addItem()">在庫登録</button>
+        </div>
+        <div class="form-sub">
+            <span></span><span></span>
+            <button class="btn-master" onclick="addMaster('category')">＋ 新規カテゴリ</button>
+            <button class="btn-master" onclick="addMaster('unit')">＋ 新規単位</button>
+            <span></span><span></span>
+        </div>
+    </div>
+
+    <div id="tableContainer"></div>
+</div>
+
+<script>
+function escapeHtml(str) {
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+async function apiRequest(url, options = {}) {
+    const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...options
+    });
+    if (res.status === 204) return null;
+    const data = await res.json();
+    if (!res.ok) {
+        throw new Error(data.error || '通信エラーが発生しました');
+    }
+    return data;
+}
+
+async function init() {
+    document.getElementById('date').valueAsDate = new Date();
+    await refreshMasters();
+    await render();
+    window.appReady = true;
+}
+
+async function refreshMasters() {
+    const data = await apiRequest('/api/masters');
+    document.getElementById('catSel').innerHTML = data.categories
+        .map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`)
+        .join('');
+    document.getElementById('unitSel').innerHTML = data.units
+        .map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`)
+        .join('');
+}
+
+async function addMaster(type) {
+    const val = prompt(`${type === 'category' ? '新しいカテゴリ名' : '新しい単位'}を入力してください:`);
+    if (!val || !val.trim()) return;
+    const endpoint = type === 'category' ? '/api/masters/categories' : '/api/masters/units';
+    try {
+        await apiRequest(endpoint, {
+            method: 'POST',
+            body: JSON.stringify({ name: val.trim() })
+        });
+        await refreshMasters();
+    } catch (e) {
+        alert(e.message);
+    }
+}
+
+async function addItem() {
+    const date = document.getElementById('date').value;
+    const name = document.getElementById('name').value.trim();
+    const category = document.getElementById('catSel').value;
+    const quantity = parseInt(document.getElementById('qty').value, 10);
+    const unit = document.getElementById('unitSel').value;
+    const price = parseInt(document.getElementById('price').value, 10);
+
+    if (!date || !name || !category || !unit || Number.isNaN(quantity) || Number.isNaN(price)) {
+        alert('すべての項目を正しく入力してください');
+        return;
+    }
+
+    try {
+        await apiRequest('/api/inventory', {
+            method: 'POST',
+            body: JSON.stringify({ date, name, category, quantity, unit, price })
+        });
+        document.getElementById('name').value = '';
+        document.getElementById('qty').value = '';
+        document.getElementById('price').value = '';
+        await render();
+    } catch (e) {
+        alert(e.message);
+    }
+}
+
+async function adjustQty(id, delta) {
+    try {
+        await apiRequest(`/api/inventory/${id}/quantity`, {
+            method: 'PATCH',
+            body: JSON.stringify({ delta })
+        });
+        await render();
+    } catch (e) {
+        alert(e.message);
+    }
+}
+
+async function removeItem(id) {
+    try {
+        await apiRequest(`/api/inventory/${id}`, { method: 'DELETE' });
+        await render();
+    } catch (e) {
+        alert(e.message);
+    }
+}
+
+async function render() {
+    const data = await apiRequest('/api/inventory');
+    let html = `<table><thead><tr><th>日付</th><th>品名</th><th>カテゴリ</th><th style="text-align:center">数量（増減）</th><th class="price">単価</th><th class="price">小計</th><th></th></tr></thead><tbody>`;
+
+    if (data.items.length === 0) {
+        html += `<tr><td colspan="7" class="empty-row">登録されている在庫はありません</td></tr>`;
+    } else {
+        for (const item of data.items) {
+            html += `<tr>
+                <td>${escapeHtml(item.date)}</td>
+                <td><strong>${escapeHtml(item.name)}</strong></td>
+                <td><small style="background:#e2e8f0; padding:2px 6px; border-radius:4px;">${escapeHtml(item.category)}</small></td>
+                <td>
+                    <div class="qty-controls">
+                        <button class="btn-qty minus" onclick="adjustQty(${item.id}, -1)">-</button>
+                        <span style="min-width: 60px; text-align: center;">${item.quantity} <small>${escapeHtml(item.unit)}</small></span>
+                        <button class="btn-qty plus" onclick="adjustQty(${item.id}, 1)">+</button>
+                    </div>
+                </td>
+                <td class="price">¥${Number(item.price).toLocaleString()}</td>
+                <td class="price">¥${Number(item.subtotal).toLocaleString()}</td>
+                <td><button class="btn-del" onclick="removeItem(${item.id})">削除</button></td>
+            </tr>`;
+        }
+    }
+
+    html += `<tr style="background:#f1f5f9; font-weight:bold;">
+        <td colspan="5" style="text-align:right">合計資産額</td>
+        <td class="price" style="color:#2563eb">¥${Number(data.totalAssetValue).toLocaleString()}</td>
+        <td></td>
+    </tr></tbody></table>`;
+
+    document.getElementById('tableContainer').innerHTML = html;
+}
+
+init().catch(e => alert('初期化に失敗しました: ' + e.message));
+</script>
+</body>
+</html>
