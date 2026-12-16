@@ -69,6 +69,8 @@ PORT=3000 ./run.sh
 └── docs/                                           # 設計ドキュメント
 ```
 
+> **Note:** `docs/` 配下の設計ドキュメントは移植元である JavaScript 版のものをそのまま残しています（起動方法などは本 README が Java 版の最新です）。
+
 ---
 
 ## 🔌 REST API 一覧
